@@ -15,10 +15,67 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      runtime_preamble)
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
+def fare_rules(booking_id: str, action: str) -> dict:
+   """Stub: returns fixed fare rules. No real backend."""
+   if action == "change":
+       return {
+           "found": True,
+           "booking_id": booking_id,
+           "fare_family": "Main",
+           "action": "change",
+           "permitted": True,
+           "outcome": "change_with_fare_difference",
+           "fee_amount": 0,
+           "fare_difference_applies": True,
+           "credit_validity_months": None,
+           "free_same_day_change": False,
+           "conditions": [],
+           "handled_by": "customer_care",
+           "error": None,
+       }
+   return {
+       "found": True,
+       "booking_id": booking_id,
+       "fare_family": "Main",
+       "action": "cancel",
+       "permitted": True,
+       "outcome": "travel_credit",
+       "fee_amount": None,
+       "fare_difference_applies": None,
+       "credit_validity_months": 12,
+       "free_same_day_change": None,
+       "conditions": [],
+       "handled_by": "customer_care",
+       "error": None,
+   }
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add
-LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them
+EXTRA_TOOLS: List[Dict[str, Any]] = [
+    {
+        "name": "fare_rules",
+        "description": (
+            "Use when the passenger chose to change or cancel their ticket (voluntary: changed plans, wants a refund, wants to move to another date), and there is no delay, cancellation, or diversion involved. Returns what their fare family allows: whether a change is permitted, any change fee or fare difference, and whether cancelling gives a refund to the original payment or a 12-month travel credit. Returns rules only; it does not change or refund anything. For delays, cancelled flights, or diversions use check_policy instead."
+        ),
+        "input_schema": {
+        "type": "object",
+            "properties": {
+                "booking_id": {
+                "type": "string",
+                "description": "The booking reference (PNR). The tool looks up the fare family from this."
+                },
+                "action": {
+                "type": "string",
+                "enum": ["change", "cancel"],
+                "description": "What the passenger wants to do: 'change' to move to a different flight or date, 'cancel' to give up the ticket."
+                }
+            },
+            "required": ["booking_id", "action"]
+        }
+    },
+]   # ✏️ Build 2, step 2.1: schemas for the tools you add
+LOCAL_TOOLS: Dict[str, Any] = {
+    "fare_rules": fare_rules
+}         # ✏️ Build 2, step 2.1: the functions behind them
 
 
 def text_of(response) -> str:

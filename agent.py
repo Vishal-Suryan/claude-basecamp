@@ -15,6 +15,45 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      runtime_preamble)
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
+CAUSE_LABELS_CUSTOMER = {
+    "WX":   {"en": "weather",
+             "es": "condiciones meteorológicas"},
+    "ATC":  {"en": "air traffic control restrictions",
+             "es": "restricciones de control de tráfico aéreo"},
+    "MX":   {"en": "an aircraft maintenance issue",
+             "es": "un problema de mantenimiento de la aeronave"},
+    "CREW": {"en": "crew availability",
+             "es": "disponibilidad de la tripulación"},
+    "SEC":  {"en": "a security-related delay at the airport",
+             "es": "una demora relacionada con seguridad en el aeropuerto"},
+}
+def cause_in_plain_words(cause_code: str, language: str = "en") -> dict:
+    """Returns the customer-facing wording for a disruption cause
+    (cause_labels_customer in disruption_policy.json). No real backend."""
+    labels = CAUSE_LABELS_CUSTOMER.get(cause_code)
+    if labels is None:
+        return {
+            "found": False,
+            "cause_code": cause_code,
+            "language": language,
+            "customer_label": None,
+            "error": "unknown_cause_code",
+        }
+    if language not in labels:
+        return {
+            "found": False,
+            "cause_code": cause_code,
+            "language": language,
+            "customer_label": None,
+            "error": "unsupported_language",
+        }
+    return {
+        "found": True,
+        "cause_code": cause_code,
+        "language": language,
+        "customer_label": labels[language],
+        "error": None,
+    }
 def fare_rules(booking_id: str, action: str) -> dict:
    """Stub: returns fixed fare rules. No real backend."""
    if action == "change":
@@ -72,9 +111,42 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [
             "required": ["booking_id", "action"]
         }
     },
+    {
+        "name": "cause_in_plain_words",
+        "description": (
+            "Use when the passenger asks why their flight was delayed, cancelled, or "
+            "diverted and you are about to explain the reason. Returns the one approved "
+            "customer-facing phrase for the cause, for example 'weather' or 'an aircraft "
+            "maintenance issue'. cause_code is the cause_code that get_flight_status "
+            "returned; never infer it from what the passenger says or guesses. Call "
+            "get_flight_status first if you do not have it. Use the returned "
+            "customer_label as written, in a sentence like 'because of "
+            "<customer_label>', and do not add detail, speculation, or blame beyond it. "
+            "Set language to match the passenger's language. Returns wording only; it "
+            "does not say what the passenger is owed. For rebooking, refunds, meals, "
+            "hotels, or goodwill use check_policy."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "cause_code": {
+                    "type": "string",
+                    "enum": ["WX", "ATC", "MX", "CREW", "SEC"],
+                    "description": "The cause code from get_flight_status for the disrupted flight. Never guess it from the passenger's message."
+                },
+                "language": {
+                    "type": "string",
+                    "enum": ["en", "es"],
+                    "description": "Language to reply in: 'en' for English, 'es' for Spanish. Defaults to 'en'."
+                }
+            },
+            "required": ["cause_code"]
+        }
+    },
 ]   # ✏️ Build 2, step 2.1: schemas for the tools you add
 LOCAL_TOOLS: Dict[str, Any] = {
-    "fare_rules": fare_rules
+    "fare_rules": fare_rules,
+    "cause_in_plain_words": cause_in_plain_words
 }         # ✏️ Build 2, step 2.1: the functions behind them
 
 

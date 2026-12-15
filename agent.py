@@ -13,6 +13,7 @@ from typing import Any, Dict, List
 from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      new_session, next_available_day, record_tool_result,
                      runtime_preamble)
+from support.mock_backend import _holds, FIXTURE_CLOCK
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 CAUSE_LABELS_CUSTOMER = {
@@ -27,6 +28,11 @@ CAUSE_LABELS_CUSTOMER = {
     "SEC":  {"en": "a security-related delay at the airport",
              "es": "una demora relacionada con seguridad en el aeropuerto"},
 }
+def hold_time_left(hold_id: str):
+    if hold_id not in _holds:
+        return {"error": "_No Booking in hold state"}
+    minutes_left = (_holds[hold_id]["expires_at"] - FIXTURE_CLOCK).seconds // 60
+    return {"hold_id": hold_id, "minutes_left": minutes_left}
 def cause_in_plain_words(cause_code: str, language: str = "en") -> dict:
     """Returns the customer-facing wording for a disruption cause
     (cause_labels_customer in disruption_policy.json). No real backend."""
@@ -143,10 +149,58 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [
             "required": ["cause_code"]
         }
     },
+    {
+        "name": "departures_in_window",
+        "description": "Find the flights with an open seat when the customer wants an alternative flight in a given time window for a depatrture location. Example : What is still leaving Denver this afternoon?",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "origin": {"type": "string"},
+                "dest": {"type": "string"},
+                "date": {"type": "string", "description": "YYYY-MM-DD"},
+                "cabin": {"type": "string"},
+            },
+            "required": ["origin", "dest", "date"],
+        },
+    },
+    {
+        "name": "next_available_day",
+        "description": "Find the earliest date with an open seat when the customer wants an alternative flight. Use when the customer asks for the next available flight on their route.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "origin": {"type": "string"},
+                "dest": {"type": "string"},
+                "date": {"type": "string", "description": "YYYY-MM-DD"},
+                "cabin": {"type": "string"},
+            },
+            "required": ["origin", "dest", "date"],
+        },
+    },
+    {
+        "name":"hold_time_left",
+        "description":(
+            "Returns seconds remaining before a held seat is released back to "
+            "inventory. Use when the customer asks how long they have to complete "
+            "a booking. Requires a hold_id from a prior seat-hold call."
+        ),
+        "input_schema": {
+        "type": "object",
+        "properties": {
+            "hold_id": {
+                "type": "string",
+                "description": "The ID returned when the seat was placed on hold.",
+            },
+        },
+        "required": ["hold_id"],
+        }
+    }
 ]   # ✏️ Build 2, step 2.1: schemas for the tools you add
 LOCAL_TOOLS: Dict[str, Any] = {
     "fare_rules": fare_rules,
-    "cause_in_plain_words": cause_in_plain_words
+    "cause_in_plain_words": cause_in_plain_words,
+    # "departures_in_window": departures_in_window,
+    "next_available_day": next_available_day
 }         # ✏️ Build 2, step 2.1: the functions behind them
 
 

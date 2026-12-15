@@ -54,7 +54,7 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [
     {
         "name": "fare_rules",
         "description": (
-            "Use when the passenger chose to change or cancel their ticket (voluntary: changed plans, wants a refund, wants to move to another date), and there is no delay, cancellation, or diversion involved. Returns what their fare family allows: whether a change is permitted, any change fee or fare difference, and whether cancelling gives a refund to the original payment or a 12-month travel credit. Returns rules only; it does not change or refund anything. For delays, cancelled flights, or diversions use check_policy instead."
+            "Fare rules vary by fare family and cannot be assumed — always call this tool before answering any change or cancellation question. Use this tool when the passenger chose to change or cancel their ticket (voluntary: changed plans, wants a refund, wants to move to another date), and there is no delay, cancellation, or diversion involved. Returns what their fare family allows: whether a change is permitted, any change fee or fare difference, and whether cancelling gives a refund to the original payment or a 12-month travel credit. Returns rules only; it does not change or refund anything. For delays, cancelled flights, or diversions use check_policy instead."
         ),
         "input_schema": {
         "type": "object",
